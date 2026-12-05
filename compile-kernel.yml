@@ -1,40 +1,75 @@
-name: Compile Realme C12 Kernel
+name: Compile Realme C12 Kernel Murni
 
 on:
-  workflow_dispatch: # Memungkinkan Anda menjalankan build secara manual dari tab Actions
+  workflow_dispatch:
 
 jobs:
-  build-kernel:
+  build:
     name: Build Kernel Realme C12
     runs-on: ubuntu-22.04
+
     steps:
-      - name: Kompilasi Menggunakan Kernel Build Action
-        uses: dabao1955/kernel_build_action@main
+      - name: Optimasi Penyimpanan VM
+        uses: jlumbroso/free-disk-space@main
         with:
-          # Link ke repository source kernel Realme C12 Anda
-          kernel-url: https://github.com/realme-kernel-opensource/realmeC12_realmeC15_AndroidR-kernel-source
-          
-          # Branch dari source kernel Anda (misal: main, master, atau android-r)
-          kernel-branch: master
-          
-          # Nama file defconfig untuk target perangkat (cek folder arch/arm64/configs)
-          config: oppo6765_defconfig
-          
-          # Arsitektur target Realme C12 (pasti arm64)
-          arch: arm64
-          
-          # Menggunakan Toolchain standar AOSP Clang & GCC
-          aosp-gcc: true
-          aosp-clang: true
-          
-          # Versi Android bawaan kernel (C12 umumnya Android 10 atau 11/R)
-          android-version: 11
-          
-          # Versi Clang (r383902 atau r416183b biasanya aman untuk tipe kernel 4.19 / MT6765)
-          aosp-clang-version: r383902
-          
-          # Aktifkan python 2.7 jika script build lama membutuhkannya
-          python-2.7: true
-          
-          # Otomatis membuat Flashable Zip menggunakan AnyKernel3 setelah kompilasi selesai
-          anykernel3: true
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+
+      - name: Install Dependensi Sistem
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache flex g++-multilib gcc-multilib git gnupg gperf lib32readline-dev lib32z1-dev liblz4-tool libncurses5-dev libsdl2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev libtinfo5
+
+      - name: Unduh Source Kernel Realme
+        uses: actions/checkout@v4
+        with:
+          repository: realme-mediatek-dev/android_kernel_realme_mt6765
+          ref: android-11.0
+          path: kernel-source
+          depth: 1
+
+      - name: Unduh Prebuilt Toolchain (AOSP Clang & GCC)
+        run: |
+          mkdir -p toolchains
+          cd toolchains
+          git clone --depth=1 -b android12-release https://googlesource.com clang
+          git clone --depth=1 -b android12-release https://googlesource.com gcc64
+          git clone --depth=1 -b android12-release https://googlesource.com gcc32
+
+      - name: Mulai Kompilasi Kernel (Makefile)
+        run: |
+          cd kernel-source
+          export PATH=$GITHUB_WORKSPACE/toolchains/clang/clang-r383902/bin:$GITHUB_WORKSPACE/toolchains/gcc64/bin:$GITHUB_WORKSPACE/toolchains/gcc32/bin:$PATH
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export HEADER_ARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-android-
+          export CROSS_COMPILE_ARM32=arm-linux-androideabi-
+          export CLANG_TRIPLE=aarch64-linux-gnu-
+          export CC=clang
+          make clean && make mrproper
+          make karashi_defconfig
+          make -j$(nproc --all) KCFLAGS="-w"
+
+      - name: Periksa Hasil Akhir
+        run: |
+          if [ -f "kernel-source/arch/arm64/boot/Image.gz-dtb" ]; then
+            echo "STATUS_BUILD=SUKSES" >> $GITHUB_ENV
+          elif [ -f "kernel-source/arch/arm64/boot/Image.gz" ]; then
+            echo "STATUS_BUILD=SUKSES" >> $GITHUB_ENV
+          else
+            echo "Kompilasi Gagal, file zImage/Image tidak ditemukan."
+            exit 1
+          fi
+
+      - name: Unggah Hasil Kernel (Artifact)
+        if: env.STATUS_BUILD == 'SUKSES'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kernel-RealmeC12-Karashi
+          path: |
+            kernel-source/arch/arm64/boot/Image.gz*
+            kernel-source/arch/arm64/boot/Image
