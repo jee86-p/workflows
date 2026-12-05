@@ -1,4 +1,4 @@
-name: yes Endfield
+name: yesEndfield
 
 on:
   workflow_dispatch:
