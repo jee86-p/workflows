@@ -31,27 +31,31 @@ jobs:
           path: kernel-source
           depth: 1
 
-      - name: Unduh Prebuilt Toolchain (AOSP Clang & GCC)
+      - name: Unduh Proton Clang (All-in-One Toolchain)
         run: |
-          mkdir -p toolchains
-          cd toolchains
-          git clone --depth=1 -b android12-release https://googlesource.com clang
-          git clone --depth=1 -b android12-release https://googlesource.com gcc64
-          git clone --depth=1 -b android12-release https://googlesource.com gcc32
+          git clone --depth=1 https://gitlab.com toolchains
 
       - name: Mulai Kompilasi Kernel (Makefile)
         run: |
           cd kernel-source
-          export PATH=$GITHUB_WORKSPACE/toolchains/clang/clang-r383902/bin:$GITHUB_WORKSPACE/toolchains/gcc64/bin:$GITHUB_WORKSPACE/toolchains/gcc32/bin:$PATH
+          
+          # Sambungkan ke folder toolchains Proton Clang
+          export PATH=$GITHUB_WORKSPACE/toolchains/bin:$PATH
+          
+          # Konfigurasi Compiler Proton Clang
           export ARCH=arm64
           export SUBARCH=arm64
-          export HEADER_ARCH=arm64
-          export CROSS_COMPILE=aarch64-linux-android-
-          export CROSS_COMPILE_ARM32=arm-linux-androideabi-
-          export CLANG_TRIPLE=aarch64-linux-gnu-
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
           export CC=clang
+          
+          # Bersihkan sisa kompilasi lama
           make clean && make mrproper
+          
+          # Muat konfigurasi khusus Realme C12
           make karashi_defconfig
+          
+          # Mulai build utama inti kernel
           make -j$(nproc --all) KCFLAGS="-w"
 
       - name: Periksa Hasil Akhir
@@ -61,7 +65,7 @@ jobs:
           elif [ -f "kernel-source/arch/arm64/boot/Image.gz" ]; then
             echo "STATUS_BUILD=SUKSES" >> $GITHUB_ENV
           else
-            echo "Kompilasi Gagal, file zImage/Image tidak ditemukan."
+            echo "Kompilasi Gagal, file biner Image tidak ditemukan."
             exit 1
           fi
 
