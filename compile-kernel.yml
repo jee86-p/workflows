@@ -1,0 +1,40 @@
+name: Compile Realme C12 Kernel
+
+on:
+  workflow_dispatch: # Memungkinkan Anda menjalankan build secara manual dari tab Actions
+
+jobs:
+  build-kernel:
+    name: Build Kernel Realme C12
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Kompilasi Menggunakan Kernel Build Action
+        uses: dabao1955/kernel_build_action@main
+        with:
+          # Link ke repository source kernel Realme C12 Anda
+          kernel-url: https://github.com/realme-kernel-opensource/realmeC12_realmeC15_AndroidR-kernel-source
+          
+          # Branch dari source kernel Anda (misal: main, master, atau android-r)
+          kernel-branch: master
+          
+          # Nama file defconfig untuk target perangkat (cek folder arch/arm64/configs)
+          config: oppo6765_defconfig
+          
+          # Arsitektur target Realme C12 (pasti arm64)
+          arch: arm64
+          
+          # Menggunakan Toolchain standar AOSP Clang & GCC
+          aosp-gcc: true
+          aosp-clang: true
+          
+          # Versi Android bawaan kernel (C12 umumnya Android 10 atau 11/R)
+          android-version: 11
+          
+          # Versi Clang (r383902 atau r416183b biasanya aman untuk tipe kernel 4.19 / MT6765)
+          aosp-clang-version: r383902
+          
+          # Aktifkan python 2.7 jika script build lama membutuhkannya
+          python-2.7: true
+          
+          # Otomatis membuat Flashable Zip menggunakan AnyKernel3 setelah kompilasi selesai
+          anykernel3: true
