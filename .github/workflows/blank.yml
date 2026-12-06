@@ -15,7 +15,7 @@ jobs:
         uses: dabao1955/kernel_build_action@main
         with:
           kernel-url: https://github.com/realme-mediatek-dev/android_kernel_realme_mt6765
-          kernel-branch: taffy
+          kernel-branch: android-11.0
           config: karashi_defconfig
           arch: arm64
           aosp-gcc: true
