@@ -11,16 +11,29 @@ jobs:
     name: Build Kernel
     runs-on: ubuntu-22.04
     steps:
+      # Langkah 1: Unduh source code kernel terlebih dahulu agar bisa kita modifikasi berkasnya
+      - name: Checkout Kernel Source
+        run: |
+          git clone --depth=1 -b android-11.0 https://github.com/realme-mediatek-dev/android_kernel_realme_mt6765 kernel-src
+
+      # Langkah 2: Matikan konfigurasi Wi-Fi Gen4m yang menyebabkan error kompilasi
+      - name: Patch Defconfig
+        run: |
+          cd kernel-src
+          echo "CONFIG_MEDIATEK_WLAN_GEN4M=n" >> arch/arm64/configs/karashi_defconfig
+          echo "CONFIG_MTK_COMBO_CHIP=n" >> arch/arm64/configs/karashi_defconfig
+
+      # Langkah 3: Jalankan action compiler dengan mengarahkan ke folder lokal yang sudah di-patch
       - name: Build
         uses: dabao1955/kernel_build_action@main
         with:
-          kernel-url: https://github.com/realme-mediatek-dev/android_kernel_realme_mt6765
+          kernel-url: ./kernel-src
           kernel-branch: android-11.0
           config: karashi_defconfig
           arch: arm64
           aosp-gcc: true
           aosp-clang: true
-          android-version: 12
+          android-version: 11
           aosp-clang-version: r383902
           anykernel3: true
           release: true
