@@ -11,35 +11,24 @@ jobs:
     name: Build Kernel
     runs-on: ubuntu-22.04
     steps:
-      # Langkah 1: Unduh source code kernel terlebih dahulu agar bisa kita modifikasi berkasnya
       - name: Checkout Kernel Source
         run: |
-          git clone --depth=1 -b android-11.0 https://github.com/realme-mediatek-dev/android_kernel_realme_mt6765 kernel-src
+          git clone --depth=1 -b android-11.0 https://github.com kernel-src
 
-      # Langkah 2: Matikan konfigurasi Wi-Fi Gen4m yang menyebabkan error kompilasi
       - name: Patch Defconfig
         run: |
           cd kernel-src
-          echo "CONFIG_MEDIATEK_WLAN_GEN4M=n" >> arch/arm64/configs/karashi_defconfig
-          echo "CONFIG_MTK_COMBO_CHIP=n" >> arch/arm64/configs/karashi_defconfig
-          
-                # Langkah 2: Paksa matikan seluruh subsistem Wi-Fi bermasalah menggunakan sed
-      - name: Patch Defconfig
-        run: |
-          cd kernel-src
-          # Mengubah konfigurasi yang sudah ada dari =y menjadi =n
           sed -i 's/CONFIG_MEDIATEK_WLAN_GEN4M=y/CONFIG_MEDIATEK_WLAN_GEN4M=n/g' arch/arm64/configs/karashi_defconfig
           sed -i 's/CONFIG_MTK_COMBO_CHIP=y/CONFIG_MTK_COMBO_CHIP=n/g' arch/arm64/configs/karashi_defconfig
-          
-          # Pengaman tambahan untuk memastikan driver jaringan nirkabel tidak ikut dikompilasi
           echo "CONFIG_WLAN=n" >> arch/arm64/configs/karashi_defconfig
           echo "CONFIG_MEDIATEK_WLAN_GEN4M=n" >> arch/arm64/configs/karashi_defconfig
           echo "CONFIG_MTK_COMBO_CHIP=n" >> arch/arm64/configs/karashi_defconfig
 
-
-      # Langkah 3: Jalankan action compiler dengan mengarahkan ke folder lokal yang sudah di-patch
       - name: Build
         uses: dabao1955/kernel_build_action@main
+        env:
+          # Membatasi compiler agar hanya berjalan maksimal di 2 thread kerja untuk menghemat RAM Runner
+          MAKE_FLAGS: "-j2"
         with:
           kernel-url: ./kernel-src
           kernel-branch: android-11.0
