@@ -33,9 +33,10 @@ jobs:
           mkdir -p ~/android/cipher
           cd ~/android/cipher
           
+          <remote name="github" fetch="https://github.com" />
           GITHUB_BASE="https://github.com"
           MANIFEST_REPO="CipherOS/android_manifest.git"
-          
+          #<remote name="github" fetch="https://github.com" />
           repo init -u "${GITHUB_BASE}/${MANIFEST_REPO}" -b fourteen --depth=1
           
           mkdir -p .repo/local_manifests
