@@ -40,8 +40,7 @@ jobs:
           mkdir -p .repo/local_manifests
           cp $GITHUB_WORKSPACE/local_manifest.xml .repo/local_manifests/roomservice.xml
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
-
-          # Hapus -h yang tidak terpakai untuk menghemat ruang disk
+          
           rm -rf prebuilts/clang/host/darwin-x86 prebuilts/go/darwin-x86
           df -h
 
