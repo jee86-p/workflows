@@ -32,13 +32,19 @@ jobs:
         run: |
           mkdir -p ~/android/cipher
           cd ~/android/cipher
-          repo init -u https://github.com -b fourteen --depth=1
+          
+          GITHUB_BASE="https://github.com"
+          MANIFEST_REPO="CipherOS/android_manifest.git"
+          
+          repo init -u "${GITHUB_BASE}/${MANIFEST_REPO}" -b fourteen --depth=1
+          
           mkdir -p .repo/local_manifests
           cp $GITHUB_WORKSPACE/local_manifest.xml .repo/local_manifests/roomservice.xml
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
           
           rm -rf prebuilts/clang/host/darwin-x86 prebuilts/go/darwin-x86
           df -h
+
 
       - name: Build Vendor Image
         run: |
