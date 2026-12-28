@@ -28,39 +28,33 @@ jobs:
           git config --global user.email "actions@github.com"
           git config --global color.ui false
 
+      # name: Sync CipherOS 14 Source & RMX2185 Trees
       - name: Sync CipherOS 14 Source & RMX2185 Trees
         run: |
           mkdir -p ~/android/cipher
           cd ~/android/cipher
           
-          <remote name="github" fetch="https://github.com" />
           GITHUB_BASE="https://github.com"
           MANIFEST_REPO="CipherOS/android_manifest.git"
-          #<remote name="github" fetch="https://github.com" />
+          
           repo init -u "${GITHUB_BASE}/${MANIFEST_REPO}" -b fourteen --depth=1
           
           mkdir -p .repo/local_manifests
-          cat << 'EOF' > .repo/local_manifests/roomservice.xml
-          <?xml version="1.0" encoding="UTF-8"?>
-          <manifest>
-              <remote name="github" fetch="https://github.com" />
-
-              <project path="device/realme/RMX2185" name="jee86-p/android_device_realme_RMX2185" remote="github" revision="android-14.0" />
-              <project path="vendor/realme/RMX2185" name="jee86-p/proprietary_vendor_realme_RMX2185" remote="github" revision="android-14.0" />
-              <project path="kernel/realme/mt6765" name="jee86-p/android_kernel_realme_mt6765" remote="github" revision="android-11.0" />
-
-              <project path="device/mediatek/sepolicy_vndr" name="LineageOS/android_device_mediatek_sepolicy_vndr" remote="github" revision="lineage-21.0" />
-              <project path="hardware/mediatek" name="LineageOS/android_hardware_mediatek" remote="github" revision="lineage-21.0" />
-          </manifest>
-          EOF
-
+          printf '%s\n' \
+            '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<manifest>' \
+            '    <remote name="github" fetch="https://github.com" />' \
+            '    <project path="device/realme/RMX2185" name="USERNAME_GITHUB_KAMU/android_device_realme_RMX2185" remote="github" revision="android-14.0" />' \
+            '    <project path="vendor/realme/RMX2185" name="USERNAME_GITHUB_KAMU/proprietary_vendor_realme_RMX2185" remote="github" revision="android-14.0" />' \
+            '    <project path="kernel/realme/mt6765" name="USERNAME_GITHUB_KAMU/android_kernel_realme_mt6765" remote="github" revision="android-11.0" />' \
+            '    <project path="device/mediatek/sepolicy_vndr" name="LineageOS/android_device_mediatek_sepolicy_vndr" remote="github" revision="lineage-21.0" />' \
+            '    <project path="hardware/mediatek" name="LineageOS/android_hardware_mediatek" remote="github" revision="lineage-21.0" />' \
+            '</manifest>' > .repo/local_manifests/roomservice.xml
           
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
           
           rm -rf prebuilts/clang/host/darwin-x86 prebuilts/go/darwin-x86
           df -h
-
-
 
       - name: Build Vendor Image
         run: |
