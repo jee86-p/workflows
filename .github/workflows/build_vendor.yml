@@ -70,19 +70,17 @@ jobs:
           cd ~/android/cipher
           rm -f device/realme/RMX2185/vendorsetup.sh
           
-          # Hapus seluruh direktori pengujian CTS/MTS/Tradefed dan cronet yang tidak dibutuhkan untuk mka vendorimage
-          rm -rf test/cts-root
-          rm -rf packages/modules/*/tests
-          rm -rf frameworks/base/services/tests
-          rm -rf tools/loganalysis/javatests
-          rm -rf tools/platform-compat/java/android/compat/testing/app
-          rm -rf external/cronet
+          # Hapus seluruh direktori test utama dan file Android.bp khusus test yang memanggil modul CTS/MTS/Tradefed
+          rm -rf test/cts-root tools/loganalysis frameworks/libs/net/common/testutils frameworks/libs/net/common/tests
+          find packages/modules frameworks/base/core/tests frameworks/base/services/tests frameworks/base/tests system/timezone/apex/tests -name "Android.bp" -exec grep -lE "cts_defaults|mts-target-sdk-version-current|tradefed_defaults|tradefed_errorprone_defaults|framework-connectivity-test-defaults" {} + | xargs -r rm -f
+          
+          # Tambahkan dummy defaults untuk cts_defaults agar external/skia/Android.bp tetap lolos
+          mkdir -p external/dummy_cts
+          printf 'java_defaults { name: "cts_defaults" }\n' > external/dummy_cts/Android.bp
           
           source build/envsetup.sh
           lunch cipher_RMX2185-userdebug
           mka vendorimage -j$(nproc --all)
-
-
 
       - name: Upload Vendor Image Artifact
         uses: actions/upload-artifact@v4
