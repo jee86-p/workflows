@@ -68,6 +68,7 @@ jobs:
       - name: Build Vendor Image
         run: |
           cd ~/android/cipher
+          rm -f device/realme/RMX2185/vendorsetup.sh
           source build/envsetup.sh
           lunch cipher_RMX2185-userdebug
           mka vendorimage -j$(nproc --all)
