@@ -69,37 +69,36 @@ jobs:
           cd ~/android/cipher
           rm -f device/realme/RMX2185/vendorsetup.sh
 
-          BOARD_CFG="device/realme/RMX2185/BoardConfig.mk"
-          echo "=== AUDIT ISI BOARDCONFIG.MK ==="
-          cat "${BOARD_CFG}"
-          echo "================================"
-
-          # 1. Cegah error jika BoardConfig.mk memanggil include milik vendor/lineage
-          sed -i 's|^\(-\?include vendor/lineage/.*\)|# \1|g' "${BOARD_CFG}"
-
-          # 2. Deteksi defconfig otomatis dari BoardConfig.mk (fallback ke karashi_defconfig)
-          KERNEL_DEFCONFIG=$(grep -E '^TARGET_KERNEL_CONFIG\s*:?=' "${BOARD_CFG}" | awk -F':?=' '{print $2}' | tr -d '[:space:]')
-          KERNEL_DEFCONFIG=${KERNEL_DEFCONFIG:-karashi_defconfig}
-          echo "Menggunakan defconfig: ${KERNEL_DEFCONFIG}"
-
-          # 3. Generate UAPI kernel headers dari source kernel
+          # 1. Generate UAPI kernel headers dari source kernel menggunakan karashi_defconfig
           mkdir -p device/realme/RMX2185/kernel-headers
-          make -C kernel/realme/mt6765 O=$(pwd)/out_headers ARCH=arm64 "${KERNEL_DEFCONFIG}"
+          make -C kernel/realme/mt6765 O=$(pwd)/out_headers ARCH=arm64 karashi_defconfig
           make -C kernel/realme/mt6765 O=$(pwd)/out_headers ARCH=arm64 INSTALL_HDR_PATH=$(pwd)/device/realme/RMX2185/kernel-headers headers_install
           rm -rf out_headers
 
-          # 4. Daftarkan modul generated_kernel_headers ke Soong jika belum didefinisikan
-          if ! grep -rn '"generated_kernel_headers"' device/realme/RMX2185/ vendor/ build/ 2>/dev/null | grep -q 'name:'; then
-            printf '%s\n' \
-              'cc_library_headers {' \
-              '    name: "generated_kernel_headers",' \
-              '    vendor_available: true,' \
-              '    recovery_available: true,' \
-              '    export_include_dirs: [' \
-              '        "kernel-headers/include",' \
-              '    ],' \
-              '}' > device/realme/RMX2185/kernel_headers.bp
-          fi
+          # 2. Daftarkan modul generated_kernel_headers secara langsung ke Soong
+          printf '%s\n' \
+            'cc_library_headers {' \
+            '    name: "generated_kernel_headers",' \
+            '    vendor_available: true,' \
+            '    recovery_available: true,' \
+            '    export_include_dirs: [' \
+            '        "kernel-headers/include",' \
+            '    ],' \
+            '}' > device/realme/RMX2185/kernel_headers.bp
+
+          # Verifikasi file dan folder header benar-benar terbuat
+          ls -la device/realme/RMX2185/kernel_headers.bp device/realme/RMX2185/kernel-headers/include
+
+          # 3. Tambah swap 4GB agar proses linking tidak kehabisan RAM (OOM)
+          sudo fallocate -l 4G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+
+          # 4. Mulai proses kompilasi vendorimage
+          source build/envsetup.sh
+          lunch cipher_RMX2185-userdebug
+          mka vendorimage -j$(nproc --all)
 
           # 5. Tambah swap 4GB agar proses linking tidak kehabisan RAM (OOM)
           sudo fallocate -l 4G /swapfile
