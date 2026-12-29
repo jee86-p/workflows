@@ -70,9 +70,13 @@ jobs:
           cd ~/android/cipher
           rm -f device/realme/RMX2185/vendorsetup.sh
           
-          # Hapus folder test CTS/MTS di dalam packages/modules & tools agar Soong tidak mencari cts_defaults
-          find packages/modules -type d \( -name "cts" -o -name "mts" \) -exec rm -rf {} + || true
-          rm -rf tools/platform-compat/java/android/compat/testing/app || true
+          # Hapus seluruh direktori pengujian CTS/MTS/Tradefed yang tidak dibutuhkan untuk mka vendorimage
+          rm -rf test/cts-root
+          rm -rf packages/modules/*/tests
+          rm -rf frameworks/base/services/tests
+          rm -rf tools/loganalysis/javatests
+          rm -rf tools/platform-compat/java/android/compat/testing/app
+          rm -f external/cronet/Android.extras.bp
           
           source build/envsetup.sh
           lunch cipher_RMX2185-userdebug
