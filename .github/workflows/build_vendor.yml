@@ -21,12 +21,17 @@ jobs:
           docker-images: true
           swap-storage: true
 
+      - name: Setup Extra Storage on /mnt
+        run: |
+          sudo mkdir -p /mnt/repo_cache
+          sudo chown -R $USER:$USER /mnt/repo_cache
+          df -h
+
       - name: Install Build Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush repo rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
           sudo apt-get clean
-          df -h
 
       - name: Configure Git
         run: |
@@ -38,6 +43,9 @@ jobs:
         run: |
           mkdir -p ~/android/cipher
           cd ~/android/cipher
+          
+          # Arahkan folder .repo ke partisi /mnt yang memiliki ~75 GB ruang kosong terpisah
+          ln -s /mnt/repo_cache .repo
           
           GITHUB_BASE="https://github.com"
           MANIFEST_REPO="CipherOS/android_manifest.git"
@@ -58,11 +66,11 @@ jobs:
           
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
           
-          # Hapus data internal git (.repo) dan folder besar yang tidak dibutuhkan untuk vendorimage
-          rm -rf .repo
+          # Hapus seluruh cache .repo di /mnt setelah checkout selesai
+          rm -rf /mnt/repo_cache/*
           rm -rf cts external/chromium-webview prebuilts/clang/host/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86
-          dfBuild          rm -rf prebuilts/clang/host/darwin-x86 prebuilts/go/darwin-x86
           df -h
+
 
       - name: Build Vendor Image
         run: |
