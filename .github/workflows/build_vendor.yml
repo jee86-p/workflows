@@ -70,17 +70,19 @@ jobs:
           cd ~/android/cipher
           rm -f device/realme/RMX2185/vendorsetup.sh
           
-          # Hapus seluruh direktori pengujian CTS/MTS/Tradefed yang tidak dibutuhkan untuk mka vendorimage
+          # Hapus seluruh direktori pengujian CTS/MTS/Tradefed dan cronet yang tidak dibutuhkan untuk mka vendorimage
           rm -rf test/cts-root
           rm -rf packages/modules/*/tests
           rm -rf frameworks/base/services/tests
           rm -rf tools/loganalysis/javatests
           rm -rf tools/platform-compat/java/android/compat/testing/app
-          rm -f external/cronet/Android.extras.bp
+          rm -rf external/cronet
           
           source build/envsetup.sh
           lunch cipher_RMX2185-userdebug
           mka vendorimage -j$(nproc --all)
+
+
 
       - name: Upload Vendor Image Artifact
         uses: actions/upload-artifact@v4
