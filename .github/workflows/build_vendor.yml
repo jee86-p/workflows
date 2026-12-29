@@ -1,4 +1,4 @@
-name: Build CipherOS Android 14 Vendor Image (RMX2185)
+name: Build Vendor RMX2185 (CipherOS 14)
 
 on:
   workflow_dispatch:
@@ -7,10 +7,10 @@ jobs:
   build-vendor:
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout Repository
+      - name: Checkout workflows
         uses: actions/checkout@v4
 
-      - name: Maximize Build Space
+      - name: Free Disk Space
         uses: jlumbroso/free-disk-space@main
         with:
           preinstalled-runtimes: true
@@ -20,6 +20,7 @@ jobs:
           large-packages: true
           docker-images: true
           swap-storage: true
+          tool-cache: false
 
       - name: Install Build Dependencies
         run: |
@@ -33,16 +34,16 @@ jobs:
           git config --global user.email "jee86-p@https://github.com"
           git config --global color.ui false
 
-      - name: Sync CipherOS 14 Source & RMX2185 Trees
+      - name: Sync CipherOS & Device Trees
         run: |
           mkdir -p ~/android/cipher
           cd ~/android/cipher
-          
+
           GITHUB_BASE="https://github.com"
           MANIFEST_REPO="CipherOS/android_manifest.git"
-          
+
           repo init -u "${GITHUB_BASE}/${MANIFEST_REPO}" -b fourteen --depth=1
-          
+
           mkdir -p .repo/local_manifests
           printf '%s\n' \
             '<?xml version="1.0" encoding="UTF-8"?>' \
@@ -54,32 +55,65 @@ jobs:
             '    <project path="device/mediatek/sepolicy_vndr" name="LineageOS/android_device_mediatek_sepolicy_vndr" remote="github" revision="lineage-21" />' \
             '    <project path="hardware/mediatek" name="LineageOS/android_hardware_mediatek" remote="github" revision="lineage-21" />' \
             '</manifest>' > .repo/local_manifests/roomservice.xml
-          
-          # Sinkronisasi grup default tanpa darwin agar seluruh referensi Android.bp utuh
+
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune -g default,-darwin
-          
-          # Hapus .repo dan prebuilt non-Linux setelah checkout selesai agar ruang disk lega (~28-30 GB)
+
+          # Bersihkan .repo dan prebuilts yang tidak digunakan agar ruang disk lega
           rm -rf .repo
           rm -rf prebuilts/clang/host/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86
+          rm -rf prebuilts/abi-dumps prebuilts/bazel/darwin-x86_64
           df -h
 
-      - name: Build Vendor Image
+      - name: Audit BoardConfig, Generate Headers & Build Vendor
         run: |
           cd ~/android/cipher
           rm -f device/realme/RMX2185/vendorsetup.sh
-          
-          # Tambah swap 4GB agar proses linking dengan RAM 16GB tidak kehabisan memori (OOM)
+
+          BOARD_CFG="device/realme/RMX2185/BoardConfig.mk"
+          echo "=== AUDIT ISI BOARDCONFIG.MK ==="
+          cat "${BOARD_CFG}"
+          echo "================================"
+
+          # 1. Cegah error jika BoardConfig.mk memanggil include milik vendor/lineage
+          sed -i 's|^\(-\?include vendor/lineage/.*\)|# \1|g' "${BOARD_CFG}"
+
+          # 2. Deteksi defconfig otomatis dari BoardConfig.mk (fallback ke karashi_defconfig)
+          KERNEL_DEFCONFIG=$(grep -E '^TARGET_KERNEL_CONFIG\s*:?=' "${BOARD_CFG}" | awk -F':?=' '{print $2}' | tr -d '[:space:]')
+          KERNEL_DEFCONFIG=${KERNEL_DEFCONFIG:-karashi_defconfig}
+          echo "Menggunakan defconfig: ${KERNEL_DEFCONFIG}"
+
+          # 3. Generate UAPI kernel headers dari source kernel
+          mkdir -p device/realme/RMX2185/kernel-headers
+          make -C kernel/realme/mt6765 O=$(pwd)/out_headers ARCH=arm64 "${KERNEL_DEFCONFIG}"
+          make -C kernel/realme/mt6765 O=$(pwd)/out_headers ARCH=arm64 INSTALL_HDR_PATH=$(pwd)/device/realme/RMX2185/kernel-headers headers_install
+          rm -rf out_headers
+
+          # 4. Daftarkan modul generated_kernel_headers ke Soong jika belum didefinisikan
+          if ! grep -rn '"generated_kernel_headers"' device/realme/RMX2185/ vendor/ build/ 2>/dev/null | grep -q 'name:'; then
+            printf '%s\n' \
+              'cc_library_headers {' \
+              '    name: "generated_kernel_headers",' \
+              '    vendor_available: true,' \
+              '    recovery_available: true,' \
+              '    export_include_dirs: [' \
+              '        "kernel-headers/include",' \
+              '    ],' \
+              '}' > device/realme/RMX2185/kernel_headers.bp
+          fi
+
+          # 5. Tambah swap 4GB agar proses linking tidak kehabisan RAM (OOM)
           sudo fallocate -l 4G /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
-          
+
+          # 6. Mulai proses kompilasi vendorimage
           source build/envsetup.sh
           lunch cipher_RMX2185-userdebug
           mka vendorimage -j$(nproc --all)
 
-      - name: Upload Vendor Image Artifact
+      - name: Upload vendor.img
         uses: actions/upload-artifact@v4
         with:
-          name: vendor-RMX2185-cipher14
-          path: ~/android/cipher/out/target/product/RMX2185/vendor.img
+          name: vendor-RMX2185
+          path: /home/runner/android/cipher/out/target/product/RMX2185/vendor.img
