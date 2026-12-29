@@ -44,9 +44,9 @@ jobs:
             '<?xml version="1.0" encoding="UTF-8"?>' \
             '<manifest>' \
             '    <remote name="github" fetch="https://github.com" />' \
-            '    <project path="device/realme/RMX2185" name="USERNAME_GITHUB_KAMU/android_device_realme_RMX2185" remote="github" revision="android-14.0" />' \
-            '    <project path="vendor/realme/RMX2185" name="USERNAME_GITHUB_KAMU/proprietary_vendor_realme_RMX2185" remote="github" revision="android-14.0" />' \
-            '    <project path="kernel/realme/mt6765" name="USERNAME_GITHUB_KAMU/android_kernel_realme_mt6765" remote="github" revision="android-11.0" />' \
+            '    <project path="device/realme/RMX2185" name="jee86-p/android_device_realme_RMX2185" remote="github" revision="android-14.0" />' \
+            '    <project path="vendor/realme/RMX2185" name="jee86-p/proprietary_vendor_realme_RMX2185" remote="github" revision="android-14.0" />' \
+            '    <project path="kernel/realme/mt6765" name="jee86-p/android_kernel_realme_mt6765" remote="github" revision="android-11.0" />' \
             '    <project path="device/mediatek/sepolicy_vndr" name="LineageOS/android_device_mediatek_sepolicy_vndr" remote="github" revision="lineage-21.0" />' \
             '    <project path="hardware/mediatek" name="LineageOS/android_hardware_mediatek" remote="github" revision="lineage-21.0" />' \
             '</manifest>' > .repo/local_manifests/roomservice.xml
