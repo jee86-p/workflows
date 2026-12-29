@@ -70,19 +70,19 @@ jobs:
           cd ~/android/cipher
           rm -f device/realme/RMX2185/vendorsetup.sh
           
-          # Hapus seluruh direktori test/vts/mts/catbox dan isi Android.extras.bp milik cronet hanya dengan modul lisensinya
-          rm -rf test/cts-root test/vts test/vts-testcase test/catbox test/mts tools/loganalysis frameworks/libs/net/common/testutils frameworks/libs/net/common/tests frameworks/opt/telephony/tests packages/modules/Connectivity/tests packages/modules/AdServices/sdksandbox/tests packages/modules/adb/fastdeploy
+          # Hapus seluruh direktori test/vts/mts/catbox/csuite dan isi Android.extras.bp milik cronet hanya dengan modul lisensinya
+          rm -rf test/cts-root test/vts test/vts-testcase test/catbox test/mts test/app_compat/csuite tools/loganalysis frameworks/libs/net/common/testutils frameworks/libs/net/common/tests frameworks/opt/telephony/tests packages/modules/Connectivity/tests packages/modules/AdServices/sdksandbox/tests packages/modules/adb/fastdeploy frameworks/base/tests/StagedInstallTest
           printf 'license { name: "external_cronet_license" }\n' > external/cronet/Android.extras.bp
           find packages/modules frameworks/base/core/tests frameworks/base/services/tests frameworks/base/tests system/timezone/apex/tests -name "Android.bp" -exec grep -lE "cts_defaults|cts_support_defaults|mts-target-sdk-version-current|tradefed_defaults|tradefed_errorprone_defaults|framework-connectivity-test-defaults|framework-connectivity-internal-test-defaults|connectivity-mainline-presubmit-cc-defaults" {} + | xargs -r rm -f
           
-          # Tambahkan dummy defaults dan host test libs untuk modul CTS dan fuzzer agar Android.bp tetap lolos
+          # Tambahkan dummy defaults dan host/static libs untuk modul CTS/tools agar Android.bp non-test tetap lolos
           mkdir -p external/dummy_cts
-          printf 'java_defaults { name: "cts_defaults" }\njava_defaults { name: "cts_support_defaults" }\ncc_defaults { name: "connectivity-mainline-presubmit-cc-defaults" }\ncc_fuzz { name: "resolv_service_fuzzer" }\njava_library_host { name: "cts-install-lib-host" }\njava_library_host { name: "cts-statsd-atom-host-test-utils" }\n' > external/dummy_cts/Android.bp
- 
+          printf 'java_defaults { name: "cts_defaults" }\njava_defaults { name: "cts_support_defaults" }\ncc_defaults { name: "connectivity-mainline-presubmit-cc-defaults" }\ncc_fuzz { name: "resolv_service_fuzzer" }\njava_library_host { name: "cts-install-lib-host" }\njava_library_host { name: "cts-statsd-atom-host-test-utils" }\njava_library_host { name: "jsonlib" }\njava_library_static { name: "platform-test-annotations" }\n' > external/dummy_cts/Android.bp
+          
           source build/envsetup.sh
           lunch cipher_RMX2185-userdebug
           mka vendorimage -j$(nproc --all)
-   
+
       - name: Upload Vendor Image Artifact
         uses: actions/upload-artifact@v4
         with:
