@@ -13,7 +13,7 @@ jobs:
       - name: Maximize Build Space
         uses: jlumbroso/free-disk-space@main
         with:
-          tool-cache: true
+          preinstalled-runtimes: true
           android: true
           dotnet: true
           haskell: true
@@ -26,7 +26,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush repo rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
           sudo apt-get clean
-          df -h
 
       - name: Configure Git
         run: |
@@ -34,7 +33,7 @@ jobs:
           git config --global user.email "jee86-p@https://github.com"
           git config --global color.ui false
 
-      - name: Sync Minimal CipherOS 14 Source for Vendor Build
+      - name: Sync CipherOS 14 Source & RMX2185 Trees
         run: |
           mkdir -p ~/android/cipher
           cd ~/android/cipher
@@ -49,7 +48,6 @@ jobs:
             '<?xml version="1.0" encoding="UTF-8"?>' \
             '<manifest>' \
             '    <remote name="github" fetch="https://github.com" />' \
-            '    <!-- Fork milik jee86-p untuk RMX2185 -->' \
             '    <project path="device/realme/RMX2185" name="jee86-p/android_device_realme_RMX2185" remote="github" revision="android-14.0" />' \
             '    <project path="vendor/realme/RMX2185" name="jee86-p/proprietary_vendor_realme_RMX2185" remote="github" revision="android-14.0" />' \
             '    <project path="kernel/realme/mt6765" name="jee86-p/android_kernel_realme_mt6765" remote="github" revision="android-11.0" />' \
@@ -57,27 +55,24 @@ jobs:
             '    <project path="hardware/mediatek" name="LineageOS/android_hardware_mediatek" remote="github" revision="lineage-21" />' \
             '</manifest>' > .repo/local_manifests/roomservice.xml
           
-          # Sinkronisasi tanpa kelompok darwin/notdefault/cts agar hemat penyimpanan
-          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune -g all,-notdefault,-darwin,-cts
+          # Sinkronisasi grup default tanpa darwin agar seluruh referensi Android.bp utuh
+          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune -g default,-darwin
           
-          # Hapus .repo dan folder raksasa setelah checkout selesai agar ruang disk lega
+          # Hapus .repo dan prebuilt non-Linux setelah checkout selesai agar ruang disk lega (~28-30 GB)
           rm -rf .repo
-          rm -rf cts external/chromium-webview prebuilts/clang/host/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86
+          rm -rf prebuilts/clang/host/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86
           df -h
-          
+
       - name: Build Vendor Image
         run: |
           cd ~/android/cipher
           rm -f device/realme/RMX2185/vendorsetup.sh
           
-          # Hapus seluruh direktori test/vts/mts/catbox/csuite/art-test dan isi Android.extras.bp milik cronet hanya dengan modul lisensinya
-          rm -rf test/cts-root test/vts test/vts-testcase test/catbox test/mts test/app_compat/csuite art/test tools/loganalysis frameworks/libs/net/common/testutils frameworks/libs/net/common/tests frameworks/opt/telephony/tests packages/modules/Connectivity/tests packages/modules/AdServices/sdksandbox/tests packages/modules/adb/fastdeploy frameworks/base/tests/StagedInstallTest
-          printf 'license { name: "external_cronet_license" }\n' > external/cronet/Android.extras.bp
-          find packages/modules frameworks/base/core/tests frameworks/base/services/tests frameworks/base/tests system/timezone/apex/tests -name "Android.bp" -exec grep -lE "cts_defaults|cts_support_defaults|mts-target-sdk-version-current|tradefed_defaults|tradefed_errorprone_defaults|framework-connectivity-test-defaults|framework-connectivity-internal-test-defaults|connectivity-mainline-presubmit-cc-defaults" {} + | xargs -r rm -f
-          
-          # Tambahkan dummy defaults dan host/static libs untuk modul CTS/tools agar Android.bp non-test tetap lolos
-          mkdir -p external/dummy_cts
-          printf 'java_defaults { name: "cts_defaults" }\njava_defaults { name: "cts_support_defaults" }\ncc_defaults { name: "connectivity-mainline-presubmit-cc-defaults" }\ncc_fuzz { name: "resolv_service_fuzzer" }\njava_library_host { name: "cts-install-lib-host" }\njava_library_host { name: "cts-statsd-atom-host-test-utils" }\njava_library_host { name: "jsonlib" }\njava_library_static { name: "platform-test-annotations" }\n' > external/dummy_cts/Android.bp
+          # Tambah swap 4GB agar proses linking dengan RAM 16GB tidak kehabisan memori (OOM)
+          sudo fallocate -l 4G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
           
           source build/envsetup.sh
           lunch cipher_RMX2185-userdebug
