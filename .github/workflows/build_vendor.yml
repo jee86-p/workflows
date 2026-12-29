@@ -64,19 +64,19 @@ jobs:
           rm -rf prebuilts/abi-dumps prebuilts/bazel/darwin-x86_64
           df -h
 
-      - name: Audit BoardConfig, Generate Headers & Build Vendor
+      - name: Generate Kernel Headers & Build Vendor
         run: |
           cd ~/android/cipher
           rm -f device/realme/RMX2185/vendorsetup.sh
 
-          # 1. Generate UAPI kernel headers dari source kernel menggunakan karashi_defconfig
-          mkdir -p device/realme/RMX2185/kernel-headers
+          # 1. Generate UAPI kernel headers langsung ke dalam hardware/mediatek/kernel-headers
+          mkdir -p hardware/mediatek/kernel-headers
           make -C kernel/realme/mt6765 O=$(pwd)/out_headers ARCH=arm64 karashi_defconfig
-          make -C kernel/realme/mt6765 O=$(pwd)/out_headers ARCH=arm64 INSTALL_HDR_PATH=$(pwd)/device/realme/RMX2185/kernel-headers headers_install
+          make -C kernel/realme/mt6765 O=$(pwd)/out_headers ARCH=arm64 INSTALL_HDR_PATH=$(pwd)/hardware/mediatek/kernel-headers headers_install
           rm -rf out_headers
 
-          # 2. Daftarkan modul generated_kernel_headers secara langsung ke Soong
-          printf '%s\n' \
+          # 2. Tambahkan modul generated_kernel_headers langsung ke hardware/mediatek/Android.bp (pasti dibaca Soong)
+          printf '\n%s\n' \
             'cc_library_headers {' \
             '    name: "generated_kernel_headers",' \
             '    vendor_available: true,' \
@@ -84,10 +84,7 @@ jobs:
             '    export_include_dirs: [' \
             '        "kernel-headers/include",' \
             '    ],' \
-            '}' > device/realme/RMX2185/kernel_headers.bp
-
-          # Verifikasi file dan folder header benar-benar terbuat
-          ls -la device/realme/RMX2185/kernel_headers.bp device/realme/RMX2185/kernel-headers/include
+            '}' >> hardware/mediatek/Android.bp
 
           # 3. Tambah swap 4GB agar proses linking tidak kehabisan RAM (OOM)
           sudo fallocate -l 4G /swapfile
@@ -96,17 +93,6 @@ jobs:
           sudo swapon /swapfile
 
           # 4. Mulai proses kompilasi vendorimage
-          source build/envsetup.sh
-          lunch cipher_RMX2185-userdebug
-          mka vendorimage -j$(nproc --all)
-
-          # 5. Tambah swap 4GB agar proses linking tidak kehabisan RAM (OOM)
-          sudo fallocate -l 4G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
-
-          # 6. Mulai proses kompilasi vendorimage
           source build/envsetup.sh
           lunch cipher_RMX2185-userdebug
           mka vendorimage -j$(nproc --all)
