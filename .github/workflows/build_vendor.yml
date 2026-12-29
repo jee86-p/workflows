@@ -70,9 +70,9 @@ jobs:
           cd ~/android/cipher
           rm -f device/realme/RMX2185/vendorsetup.sh
           
-          # Hapus seluruh direktori test utama dan kosongkan Android.extras.bp milik cronet
+          # Hapus seluruh direktori test utama dan isi Android.extras.bp milik cronet hanya dengan modul lisensinya
           rm -rf test/cts-root tools/loganalysis frameworks/libs/net/common/testutils frameworks/libs/net/common/tests frameworks/opt/telephony/tests packages/modules/Connectivity/tests
-          > external/cronet/Android.extras.bp
+          printf 'license { name: "external_cronet_license" }\n' > external/cronet/Android.extras.bp
           find packages/modules frameworks/base/core/tests frameworks/base/services/tests frameworks/base/tests system/timezone/apex/tests -name "Android.bp" -exec grep -lE "cts_defaults|cts_support_defaults|mts-target-sdk-version-current|tradefed_defaults|tradefed_errorprone_defaults|framework-connectivity-test-defaults|framework-connectivity-internal-test-defaults|connectivity-mainline-presubmit-cc-defaults" {} + | xargs -r rm -f
           
           # Tambahkan dummy defaults untuk modul CTS agar Android.bp non-test tetap lolos
