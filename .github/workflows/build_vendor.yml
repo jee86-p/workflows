@@ -87,9 +87,10 @@ jobs:
 
       - name: Prepare environment and build vendorimage
         env:
-          GOMEMLIMIT: "10GiB"
+          GOMEMLIMIT: "8GiB"
           GOGC: "50"
           _JAVA_OPTIONS: "-Xmx4g"
+          BUILD_BROKEN_DISABLE_BAZEL: "true"
         run: |
           cd ~/android/cipher
           rm -f device/realme/RMX2185/vendorsetup.sh
@@ -121,7 +122,8 @@ jobs:
             -e 's/android.hardware.thermal-V2-ndk/android.hardware.thermal-V1-ndk/g' \
             hardware/mediatek/aidl/thermal/Android.bp
 
-          # 4. Kompilasi vendorimage dengan -j2 agar RAM stabil & hemat disk intermediate
+          # 4. Matikan Bazel mode secara eksplisit & build vendorimage
+          export BUILD_BROKEN_DISABLE_BAZEL=true
           source build/envsetup.sh
           lunch cipher_RMX2185-userdebug
           mka vendorimage -j2
