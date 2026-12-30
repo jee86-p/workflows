@@ -90,10 +90,16 @@ jobs:
             '    ],' \
             '}' >> hardware/mediatek/Android.bp
 
-          # 3. Sesuaikan AIDL USB dari V3 ke V2 agar cocok dengan base CipherOS (Android 14 QPR1)
+          # 3. Sesuaikan AIDL USB & Thermal agar cocok dengan base CipherOS (Android 14 QPR1)
           sed -i 's/android.hardware.usb-V3-ndk/android.hardware.usb-V2-ndk/g' \
             hardware/mediatek/aidl/usb/Android.bp \
             hardware/mediatek/aidl/usb-legacy/Android.bp
+
+          sed -i \
+           -e 's/android.frameworks.stats-V2-ndk/android.frameworks.stats-V1-ndk/g' \
+           -e 's/android.hardware.thermal-V2-ndk/android.hardware.thermal-V1-ndk/g' \
+            hardware/mediatek/aidl/thermal/Android.bp
+  
 
           # 4. Aktifkan swap 4GB agar proses linking tidak terkena OOM
           sudo fallocate -l 4G /swapfile
