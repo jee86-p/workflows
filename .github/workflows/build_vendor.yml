@@ -21,6 +21,8 @@ jobs:
 
       - name: 2. Pasang Swap 24GB (Mencegah OOM saat Linking)
         run: |
+          sudo swapoff -a
+          sudo rm -f /swapfile
           sudo fallocate -l 24G /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
