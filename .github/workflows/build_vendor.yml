@@ -7,6 +7,7 @@ jobs:
   build-vendor:
     name: build-vendor
     runs-on: ubuntu-22.04
+    timeout-minutes: 360
 
     steps:
       - name: Checkout repository
@@ -27,7 +28,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
+          sudo apt-get install -y --no-install-recommends \
             bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
             git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
             lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev \
@@ -35,11 +36,26 @@ jobs:
             rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
           sudo apt-get clean
 
-      - name: Configure Git
+      - name: Configure Git and 12GB Swap
         run: |
           git config --global user.name "jee86-p"
           git config --global user.email "jee86-p@https://github.com"
           git config --global color.ui false
+
+          # Aktifkan swap 12GB untuk menampung puncak RAM saat analisis soong_build & linking
+          sudo fallocate -l 12G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          sudo sysctl vm.swappiness=80
+
+      - name: Setup ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-cipher-rmx2185-${{ github.run_id }}
+          restore-keys: |
+            ccache-cipher-rmx2185-
 
       - name: Sync CipherOS and RMX2185 trees
         run: |
@@ -65,13 +81,21 @@ jobs:
 
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune -g default,-darwin
 
-          # Hapus .repo & prebuilt macOS untuk mengamankan ruang disk
+          # Hapus .repo & prebuilt macOS untuk menjaga ruang kosong disk tetap lega
           rm -rf .repo
           rm -rf prebuilts/clang/host/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86 prebuilts/bazel/darwin-x86_64
           df -h
 
       - name: Prepare environment and build vendorimage
+        env:
+          USE_CCACHE: 1
+          CCACHE_EXEC: /usr/bin/ccache
+          CCACHE_DIR: ~/.ccache
+          GOMEMLIMIT: "10GiB"
+          GOGC: "50"
+          _JAVA_OPTIONS: "-Xmx4g"
         run: |
+          ccache -M 10G
           cd ~/android/cipher
           rm -f device/realme/RMX2185/vendorsetup.sh
 
@@ -102,14 +126,7 @@ jobs:
             -e 's/android.hardware.thermal-V2-ndk/android.hardware.thermal-V1-ndk/g' \
             hardware/mediatek/aidl/thermal/Android.bp
 
-          # 4. Aktifkan swap 8GB agar runner tidak terkena OOM / lost communication
-          sudo fallocate -l 8G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
-          sudo sysctl vm.swappiness=60
-
-          # 5. Kompilasi vendorimage dengan -j2 agar konsumsi RAM dan CPU stabil
+          # 4. Kompilasi vendorimage dengan -j2 agar konsumsi RAM stabil
           source build/envsetup.sh
           lunch cipher_RMX2185-userdebug
           mka vendorimage -j2
@@ -120,3 +137,4 @@ jobs:
           name: cipher-RMX2185-vendor
           path: ~/android/cipher/out/target/product/RMX2185/vendor.img
           if-no-files-found: error
+
