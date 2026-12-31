@@ -5,11 +5,11 @@ on:
 
 jobs:
   build_vendor:
-    runs-on: ubuntu-22.04 # Lebih stabil untuk kompilasi AOSP dibanding ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 350
 
     steps:
-      - name: 1. Bebaskan Ruang Disk Maksimal (~30GB+ tambahan)
+      - name: 1. Bebaskan Ruang Disk Maksimal
         run: |
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /usr/local/lib/android
@@ -19,7 +19,7 @@ jobs:
           sudo apt-get clean
           df -h
 
-      - name: 2. Pasang Swap 24GB (Mencegah OOM saat Linking)
+      - name: 2. Pasang Swap 24GB (Mencegah OOM)
         run: |
           sudo swapoff -a
           sudo rm -f /swapfile
@@ -30,28 +30,46 @@ jobs:
           sudo sysctl vm.swappiness=10
           free -h
 
-      - name: 3. Install Dependensi Build Android
+      - name: 3. Install Dependensi Build & Repo Tool
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
+          sudo curl -o /usr/local/bin/repo https://googleapis.com
+          sudo chmod a+x /usr/local/bin/repo
 
-      - name: 4. Repo Init & Sync (Hemat Disk)
+      - name: 4. Repo Init & Sync CipherOS 14
         run: |
           mkdir -p ~/rom && cd ~/rom
-          git config --global user.name "Builder"
-          git config --global user.email "builder@example.com"
-          repo init --depth=1 -u <URL_MANIFEST_ROM> -b <BRANCH_ROM>
-          # Tambahkan local_manifests untuk RMX2185 di sini
+          git config --global user.name "jee86-p"
+          git config --global user.email "jee86-p@https://github.com"
+          repo init --depth=1 -u https://github.com -b fourteen
           repo sync -c -j4 --force-sync --no-clone-bundle --no-tags
-          # Hapus folder .repo jika disk sangat mepet (opsional, hemat ~15-25GB!)
-          rm -rf .repo
 
-      - name: 5. Compile Vendor Image
+      - name: 5. Clone Device, Vendor, Oplus & Cek Dependencies
+        run: |
+          cd ~/rom
+          git clone --depth=1 https://github.com/jee86-p/android_device_realme_RMX2185.git -b android-14.0 device/realme/RMX2185
+          git clone --depth=1 https://github.com/realme-mediatek-dev/proprietary_vendor_realme_RMX2185.git -b android-14.0 vendor/realme/RMX2185
+          git clone --depth=1 https://github.com/jee86-p/android_vendor_oplus.git -b android-13.0 vendor/oplus
+
+          # Tampilkan isi cipher.dependencies untuk memastikan tidak ada repo MTK yang terlewat
+          cat device/realme/RMX2185/cipher.dependencies || true
+
+      - name: 6. Compile Vendor Image
         run: |
           cd ~/rom
           export _JAVA_OPTIONS="-Xmx4g"
           export USE_CCACHE=1
           source build/envsetup.sh
-          lunch <nama_rom>_RMX2185-userdebug
-          # Gunakan -j4 (sesuai 4 vCPU) agar RAM tidak meledak
+          # lunch otomatis membaca cipher.dependencies jika .repo masih ada
+          lunch cipher_RMX2185-userdebug || lunch cipher_RMX2185-ap2a-userdebug
+          # Hapus .repo setelah lunch selesai menarik dependencies agar ruang disk lega
+          rm -rf .repo
+          df -h
           mka -j4 vendorimage
+
+      - name: 7. Upload Hasil Vendor Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: vendor-RMX2185-cipher14
+          path: ~/rom/out/target/product/RMX2185/vendor.img
