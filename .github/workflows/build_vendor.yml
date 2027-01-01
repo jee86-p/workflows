@@ -83,7 +83,9 @@ jobs:
           rm -rf prebuilts/clang/host/darwin-x86 prebuilts/gcc/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86
           rm -rf prebuilts/android-emulator prebuilts/qemu-kernel
           rm -rf external/chromium-webview
-          rm -rf cts/tests cts/hostsidetests cts/apps
+
+          # Hapus file sumber & aset media tes di dalam cts/, tetapi pertahankan seluruh Android.bp/Android.mk
+          find cts/tests cts/hostsidetests -type f ! -name 'Android.bp' ! -name 'Android.mk' ! -name '*.bp' -delete
           df -h
 
       - name: Adapt Device Tree & Kernel Header Stub
