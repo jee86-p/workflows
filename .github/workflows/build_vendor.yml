@@ -73,9 +73,9 @@ jobs:
               <!-- Kernel Source MT6765 -->
               <project path="kernel/realme/mt6765" name="realme-mediatek-dev/android_kernel_realme_mt6765" remote="github" revision="android-11.0" />
 
-              <!-- Pendukung MediaTek (Gunakan lineage-20.0 karena lineage-21.0 tidak tersedia) -->
-              <project path="device/mediatek/sepolicy_vndr" name="LineageOS/android_device_mediatek_sepolicy_vndr" remote="github" revision="lineage-20.0" />
-              <project path="hardware/mediatek" name="LineageOS/android_hardware_mediatek" remote="github" revision="lineage-20.0" />
+              <!-- Pendukung MediaTek dari mirror komunitas yang branch-nya aktif -->
+              <project path="device/mediatek/sepolicy_vndr" name="nashc-dev/android_device_mediatek_sepolicy_vndr" remote="github" revision="lineage-19.1" />
+              <project path="hardware/mediatek" name="nashc-dev/android_hardware_mediatek" remote="github" revision="lineage-20" />
           </manifest>
           EOF
 
@@ -95,7 +95,10 @@ jobs:
           # Hapus vendorsetup.sh agar tidak bentrok dengan lunch Android 14
           rm -f device/realme/RMX2185/vendorsetup.sh
 
-          # Tampilkan konfigurasi kernel & oplus di log untuk pengecekan cepat
+          # Tampilkan konfigurasi kernel, dependensi & oplus di log untuk pengecekan cepat
+          echo "=== CEK CIPHER DEPENDENCIES ==="
+          cat device/realme/RMX2185/cipher.dependencies || true
+
           echo "=== CEK KONFIGURASI KERNEL & OPLUS ==="
           grep -E "TARGET_KERNEL|BOARD_PREBUILT|TARGET_FORCE_PREBUILT" device/realme/RMX2185/BoardConfig.mk || true
           grep -rn "oplus" device/realme/RMX2185/ || true
