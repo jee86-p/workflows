@@ -98,9 +98,9 @@ jobs:
           # 2. Hapus aplikasi sistem yang tidak dibutuhkan untuk build vendor
           rm -rf hardware/mediatek/app/PowerOffAlarm
 
-          # 3. Buat stub module "generated_kernel_headers" karena device memakai prebuilt kernel
-          mkdir -p device/realme/RMX2185/kernel-headers
-          cat << 'EOF' > device/realme/RMX2185/kernel-headers/Android.bp
+          # 3. Buat stub module "generated_kernel_headers" di dalam namespace hardware/mediatek
+          mkdir -p hardware/mediatek/kernel-headers
+          cat << 'EOF' > hardware/mediatek/kernel-headers/Android.bp
           cc_library_headers {
               name: "generated_kernel_headers",
               export_include_dirs: ["."],
