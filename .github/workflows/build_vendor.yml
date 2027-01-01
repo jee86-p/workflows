@@ -54,13 +54,16 @@ jobs:
           git config --global color.ui false
           git lfs install
 
-          repo init -u https://github.com -b lineage-20.0 --depth=1 --git-lfs
+          # Susun URL manifest menggunakan variabel agar tidak terpotong
+          REPO_HOST="https://github.com"
+          MANIFEST_REPO="${REPO_HOST}/LineageOS/android.git"
+          repo init -u "$MANIFEST_REPO" -b lineage-20.0 --depth=1
 
           mkdir -p .repo/local_manifests
-          cat << 'EOF' > .repo/local_manifests/rmx2185.xml
+          cat << EOF > .repo/local_manifests/rmx2185.xml
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-              <remote name="github" fetch="https://github.com/" />
+              <remote name="github" fetch="${REPO_HOST}/" />
 
               <!-- Device & Vendor Tree (Branch android-14.0) + Oplus (android-13.0) -->
               <project path="device/realme/RMX2185" name="realme-mediatek-dev/android_device_realme_RMX2185" remote="github" revision="android-14.0" />
@@ -85,7 +88,7 @@ jobs:
           rm -rf cts external/chromium-webview
           df -h
 
-      - name: Adapt Android 14 Device Tree to LineageOS 20
+      - name: Adapt Device Tree & Kernel Header Stub
         working-directory: /mnt/rom
         run: |
           # 1. Hapus vendorsetup.sh agar tidak bentrok dengan lunch
