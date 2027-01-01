@@ -1,4 +1,4 @@
-name: Build Custom Vendor RMX2185
+name: Build LineageOS 20 Vendor (RMX2185)
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: Maximize Runner Disk Space
+      - name: Maximize Disk Space
         uses: jlumbroso/free-disk-space@main
         with:
           tool-cache: false
@@ -21,9 +21,9 @@ jobs:
           docker-images: true
           swap-storage: true
 
-      - name: Setup 16GB Swapfile
+      - name: Setup Swap (8GB)
         run: |
-          sudo fallocate -l 16G /swapfile
+          sudo fallocate -l 8G /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
@@ -35,18 +35,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            bc bison build-essential curl flex g++-multilib gcc-multilib \
             git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
             lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev \
             libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync \
             schedtool squashfs-tools xsltproc zip zlib1g-dev python3-all-dev repo
 
-      - name: Prepare Build Directory
+      - name: Setup Working Directory
         run: |
           sudo mkdir -p /mnt/rom
           sudo chown -R $USER:$USER /mnt/rom
 
-      - name: Init Repo & Local Manifest
+      - name: Init LineageOS 20 & Local Manifest
         working-directory: /mnt/rom
         run: |
           git config --global user.name "jee86-p"
@@ -54,7 +54,7 @@ jobs:
           git config --global color.ui false
           git lfs install
 
-          repo init -u https://github.com/CipherOS/android_manifest.git -b fourteen --depth=1
+          repo init -u https://github.com -b lineage-20.0 --depth=1 --git-lfs
 
           mkdir -p .repo/local_manifests
           cat << 'EOF' > .repo/local_manifests/rmx2185.xml
@@ -62,40 +62,50 @@ jobs:
           <manifest>
               <remote name="github" fetch="https://github.com/" />
 
-              <!-- Hapus GMS agar hemat ~20GB ruang disk -->
-              <remove-project name="CipherOS/vendor_partner-gms" />
-
-              <!-- 3 Repo Utama Pilihan Anda (Kernel dihapus karena memakai prebuilt) -->
+              <!-- Device & Vendor Tree (Branch android-14.0) + Oplus (android-13.0) -->
               <project path="device/realme/RMX2185" name="realme-mediatek-dev/android_device_realme_RMX2185" remote="github" revision="android-14.0" />
               <project path="vendor/realme/RMX2185" name="jee86-p/proprietary_vendor_realme_RMX2185" remote="github" revision="android-14.0" />
               <project path="vendor/oplus" name="realme-mediatek-dev/android_vendor_oplus" remote="github" revision="android-13.0" />
 
-              <!-- Pendukung MediaTek dari mirror komunitas yang branch-nya aktif -->
+              <!-- MediaTek HAL & Sepolicy -->
               <project path="device/mediatek/sepolicy_vndr" name="nashc-dev/android_device_mediatek_sepolicy_vndr" remote="github" revision="lineage-19.1" />
               <project path="hardware/mediatek" name="nashc-dev/android_hardware_mediatek" remote="github" revision="lineage-20" />
           </manifest>
           EOF
 
-      - name: Sync Source & Free Unused Space
+      - name: Repo Sync & Clean Unused Prebuilts
         working-directory: /mnt/rom
         run: |
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags -g default,-darwin
 
-          # Hapus .repo dan toolchain macOS untuk membebaskan ~40GB ruang disk
+          # Hapus .repo dan prebuilt yang tidak terpakai untuk menghemat disk
           rm -rf .repo
           rm -rf prebuilts/clang/host/darwin-x86 prebuilts/gcc/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86
+          rm -rf prebuilts/android-emulator prebuilts/qemu-kernel
+          rm -rf cts external/chromium-webview
           df -h
 
-      - name: Inspect Tree & Clean Conflicts
+      - name: Adapt Android 14 Device Tree to LineageOS 20
         working-directory: /mnt/rom
         run: |
-          # 1. Hapus vendorsetup.sh agar tidak bentrok dengan lunch Android 14
+          # 1. Hapus vendorsetup.sh agar tidak bentrok dengan lunch
           rm -f device/realme/RMX2185/vendorsetup.sh
 
-          # 2. Hapus aplikasi sistem yang tidak dibutuhkan untuk build vendor
+          # 2. Hapus app sistem MediaTek yang tidak dibutuhkan untuk vendorimage
           rm -rf hardware/mediatek/app/PowerOffAlarm
 
-          # 3. Buat stub module "generated_kernel_headers" di dalam namespace hardware/mediatek
+          # 3. Konversi cipher_RMX2185.mk menjadi lineage_RMX2185.mk
+          if [ -f device/realme/RMX2185/cipher_RMX2185.mk ]; then
+            mv device/realme/RMX2185/cipher_RMX2185.mk device/realme/RMX2185/lineage_RMX2185.mk
+          fi
+          sed -i 's/vendor\/cipher/vendor\/lineage/g' device/realme/RMX2185/lineage_RMX2185.mk
+          sed -i 's/PRODUCT_NAME := cipher_RMX2185/PRODUCT_NAME := lineage_RMX2185/g' device/realme/RMX2185/lineage_RMX2185.mk
+          sed -i 's/cipher_RMX2185/lineage_RMX2185/g' device/realme/RMX2185/AndroidProducts.mk
+
+          # 4. Hapus flag khusus Android 14 jika memicu error di Soong Android 13
+          sed -i '/RELEASE_/d' device/realme/RMX2185/*.mk || true
+
+          # 5. Stub module generated_kernel_headers untuk prebuilt kernel
           mkdir -p hardware/mediatek/kernel-headers
           cat << 'EOF' > hardware/mediatek/kernel-headers/Android.bp
           cc_library_headers {
@@ -109,24 +119,16 @@ jobs:
       - name: Build Vendor Image
         working-directory: /mnt/rom
         run: |
-          export USE_CCACHE=1
-          export CCACHE_EXEC=/usr/bin/ccache
-          export GOGC=50
-          export GOMEMLIMIT=10GiB
-          export _JAVA_OPTIONS="-Xmx4g"
-          ccache -M 8G
+          export GOGC=80
+          export GOMEMLIMIT=12GiB
+          export _JAVA_OPTIONS="-Xmx3g"
 
           source build/envsetup.sh
-          lunch cipher_RMX2185-userdebug
+          lunch lineage_RMX2185-userdebug
+          mka vendorimage -j4
 
-          # Batasi thread ke -j2 agar RAM + Swap tidak kehabisan memori saat linking
-          mka vendorimage -j2
-
-      - name: Package & Upload Vendor Image
+      - name: Upload vendor.img Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RMX2185-custom-vendor
-          path: |
-            /mnt/rom/out/target/product/RMX2185/vendor.img
-          if-no-files-found: error
-          retention-days: 7
+          name: vendor-RMX2185-los20
+          path: /mnt/rom/out/target/product/RMX2185/vendor.img
