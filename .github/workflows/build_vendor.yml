@@ -51,8 +51,10 @@ jobs:
           git config --global user.name "jee86-p"
           git config --global user.email "jee86-p@https://github.com"
           git config --global color.ui false
+          git lfs install
 
-          repo init -u https://github.com -b fourteen --depth=1 --git-lfs
+          # Gunakan URL lengkap manifest CipherOS tanpa flag --git-lfs
+          repo init -u https://github.com -b fourteen --depth=1
 
           mkdir -p .repo/local_manifests
           cat << 'EOF' > .repo/local_manifests/rmx2185.xml
