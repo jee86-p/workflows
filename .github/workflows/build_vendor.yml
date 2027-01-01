@@ -1,33 +1,33 @@
-name: Build Vendor RMX2185
+name: Build Vendor RMX2185 (CipherOS)
 
 on:
   workflow_dispatch:
+    inputs:
+      build_boot_dtbo:
+        description: 'Ikut build bootimage & dtboimage? (true/false)'
+        required: true
+        default: 'false'
 
 jobs:
-  build_vendor:
+  build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 350
+    timeout-minutes: 360
 
     steps:
-      - name: 1. Bebaskan Ruang Disk Maksimal & Cek Partisi /mnt
-        run: |
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /usr/local/lib/android
-          sudo rm -rf /opt/ghc
-          sudo rm -rf /opt/hostedtoolcache/*
-          sudo rm -rf /usr/local/share/boost
-          sudo rm -rf /usr/local/julia*
-          sudo rm -rf /usr/local/share/chromium
-          sudo docker image prune --all --force
-          sudo apt-get clean
-          sudo mkdir -p /mnt/rom
-          sudo chown -R $USER:$USER /mnt/rom
-          df -h
+      - name: 1. Maksimalkan Ruang Disk Runner
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
 
-      - name: 2. Pasang Swap 6GB (Mencegah OOM)
+      - name: 2. Cek Kapasitas Disk & Buat Swap 6GB
         run: |
-          sudo swapoff -a
-          sudo rm -f /swapfile /mnt/swapfile
+          df -h
           sudo fallocate -l 6G /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
@@ -35,57 +35,75 @@ jobs:
           sudo sysctl vm.swappiness=10
           free -h
 
-      - name: 3. Install Dependensi Build & Repo Tool
+      - name: 3. Instal Paket Pendukung Build
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3 repo
-          sudo apt-get clean
-          sudo rm -rf /var/lib/apt/lists/*
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3-all-dev repo
 
-      - name: 4. Repo Init & Sync CipherOS 14 ke /mnt/rom
+      - name: 4. Siapkan Direktori Kerja di /mnt/rom
         run: |
-          cd /mnt/rom
+          sudo mkdir -p /mnt/rom
+          sudo chown -R $USER:$USER /mnt/rom
+
+      - name: 5. Repo Init & Local Manifest
+        working-directory: /mnt/rom
+        run: |
           git config --global user.name "jee86-p"
-          git config --global user.email "jee86-p@github.com"
+          git config --global user.email "jee86-p@https://github.com"
+          git config --global color.ui false
 
-          PROTO="https://"
-          HOST="github.com"
-          repo init --depth=1 -u "${PROTO}${HOST}/CipherOS/android_manifest.git" -b fourteen -g default,-darwin,-cts
-          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags
+          repo init -u https://github.com -b fourteen --depth=1 --git-lfs
 
-          # Hapus .repo dan folder raksasa yang tidak terpakai untuk vendorimage
-          rm -rf .repo cts external/chromium-webview
+          mkdir -p .repo/local_manifests
+          cat << 'EOF' > .repo/local_manifests/rmx2185.xml
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+              <!-- Hapus GMS agar hemat ~20GB ruang disk -->
+              <remove-project name="CipherOS/vendor_partner-gms" />
+
+              <!-- Device, Vendor & Kernel RMX2185 -->
+              <project path="device/realme/RMX2185" name="jee86-p/android_device_realme_RMX2185" remote="github" revision="android-14.0" />
+              <project path="vendor/realme/RMX2185" name="jee86-p/proprietary_vendor_realme_RMX2185" remote="github" revision="android-14.0" />
+              <project path="kernel/realme/mt6765" name="jee86-p/android_kernel_realme_mt6765" remote="github" revision="android-11.0" />
+
+              <!-- Pendukung MediaTek Android 14 -->
+              <project path="device/mediatek/sepolicy_vndr" name="LineageOS/android_device_mediatek_sepolicy_vndr" remote="github" revision="lineage-21.0" />
+              <project path="hardware/mediatek" name="LineageOS/android_hardware_mediatek" remote="github" revision="lineage-21.0" />
+          </manifest>
+          EOF
+
+      - name: 6. Repo Sync & Bersihkan .repo
+        working-directory: /mnt/rom
+        run: |
+          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags -g default,-darwin
+
+          # Wajib: Hapus .repo & prebuilt macOS untuk membebaskan ~40GB sebelum build
+          rm -rf .repo
+          rm -rf prebuilts/clang/host/darwin-x86 prebuilts/gcc/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86
           df -h
 
-      - name: 5. Clone Device, Vendor, Oplus & Cek Dependencies
+      - name: 7. Patch Konflik Device Tree & Compile
+        working-directory: /mnt/rom
         run: |
-          cd /mnt/rom
-          PROTO="https://"
-          HOST="github.com"
-
-          git clone --depth=1 "${PROTO}${HOST}/jee86-p/android_device_realme_RMX2185.git" -b android-14.0 device/realme/RMX2185
-          git clone --depth=1 "${PROTO}${HOST}/realme-mediatek-dev/proprietary_vendor_realme_RMX2185.git" -b android-14.0 vendor/realme/RMX2185
-          git clone --depth=1 "${PROTO}${HOST}/jee86-p/android_vendor_oplus.git" -b android-13.0 vendor/oplus
-
+          # Hapus vendorsetup.sh lama agar tidak bentrok dengan lunch Android 14
           rm -f device/realme/RMX2185/vendorsetup.sh
-          cat device/realme/RMX2185/cipher.dependencies || true
 
-      - name: 6. Compile Vendor Image
-        run: |
-          cd /mnt/rom
-          export _JAVA_OPTIONS="-Xmx4g"
-          export GOMEMLIMIT=8GiB
-          export WITH_DEXPREOPT=false
-          export WITHOUT_CHECK_API=true
           source build/envsetup.sh
+          lunch cipher_RMX2185-userdebug
 
-          lunch cipher_RMX2185-userdebug || lunch cipher_RMX2185-ap2a-userdebug
-          df -h
+          TARGETS="vendorimage"
+          if [ "${{ github.event.inputs.build_boot_dtbo }}" == "true" ]; then
+            TARGETS="vendorimage bootimage dtboimage"
+          fi
 
-          mka -j2 vendorimage
+          mka $TARGETS -j$(nproc --all)
 
-      - name: 7. Upload Hasil Vendor Image
+      - name: 8. Upload Hasil Build (vendor.img)
         uses: actions/upload-artifact@v4
         with:
-          name: vendor-RMX2185-cipher14
-          path: /mnt/rom/out/target/product/RMX2185/vendor.img
+          name: RMX2185-CipherOS-Vendor
+          path: |
+            /mnt/rom/out/target/product/RMX2185/vendor.img
+            /mnt/rom/out/target/product/RMX2185/boot.img
+            /mnt/rom/out/target/product/RMX2185/dtbo.img
+          if-no-files-found: warn
