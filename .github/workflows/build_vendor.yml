@@ -24,15 +24,15 @@ jobs:
           sudo chown -R $USER:$USER /mnt/rom
           df -h
 
-      - name: 2. Aktifkan ZRAM (Tanpa Memakan Disk Swapfile)
+      - name: 2. Pasang Swap 6GB (Mencegah OOM)
         run: |
           sudo swapoff -a
           sudo rm -f /swapfile /mnt/swapfile
-          sudo modprobe zram
-          echo lz4 | sudo tee /sys/block/zram0/comp_algorithm
-          echo 10G | sudo tee /sys/block/zram0/disksize
-          sudo mkswap /dev/zram0
-          sudo swapon -p 100 /dev/zram0
+          sudo fallocate -l 6G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          sudo sysctl vm.swappiness=10
           free -h
 
       - name: 3. Install Dependensi Build & Repo Tool
