@@ -95,6 +95,9 @@ jobs:
           # Hapus vendorsetup.sh agar tidak bentrok dengan lunch Android 14
           rm -f device/realme/RMX2185/vendorsetup.sh
 
+          # Hapus PowerOffAlarm karena device memakai prebuilt kernel (tidak ada generated_kernel_headers)
+          rm -rf hardware/mediatek/app/PowerOffAlarm
+
           # Tampilkan konfigurasi kernel, dependensi & oplus di log untuk pengecekan cepat
           echo "=== CEK CIPHER DEPENDENCIES ==="
           cat device/realme/RMX2185/cipher.dependencies || true
