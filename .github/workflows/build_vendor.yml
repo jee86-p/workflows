@@ -54,17 +54,14 @@ jobs:
           git config --global color.ui false
           git lfs install
 
-          # Susun URL manifest menggunakan variabel agar tidak terpotong
           REPO_HOST="https://github.com"
           MANIFEST_REPO="${REPO_HOST}/LineageOS/android.git"
           repo init -u "$MANIFEST_REPO" -b lineage-20.0 --depth=1
 
           mkdir -p .repo/local_manifests
-          cat << EOF > .repo/local_manifests/rmx2185.xml
+          cat << 'EOF' > .repo/local_manifests/rmx2185.xml
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-              <remote name="github" fetch="${REPO_HOST}/" />
-
               <!-- Device & Vendor Tree (Branch android-14.0) + Oplus (android-13.0) -->
               <project path="device/realme/RMX2185" name="realme-mediatek-dev/android_device_realme_RMX2185" remote="github" revision="android-14.0" />
               <project path="vendor/realme/RMX2185" name="jee86-p/proprietary_vendor_realme_RMX2185" remote="github" revision="android-14.0" />
@@ -75,7 +72,7 @@ jobs:
               <project path="hardware/mediatek" name="nashc-dev/android_hardware_mediatek" remote="github" revision="lineage-20" />
           </manifest>
           EOF
-
+          
       - name: Repo Sync & Clean Unused Prebuilts
         working-directory: /mnt/rom
         run: |
