@@ -83,7 +83,7 @@ jobs:
           rm -rf prebuilts/clang/host/darwin-x86 prebuilts/gcc/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86
           rm -rf prebuilts/android-emulator prebuilts/qemu-kernel
           rm -rf external/chromium-webview
-          find cts -mindepth 1 -maxdepth 1 ! -name 'Android.bp' ! -name 'build' ! -name 'common' -exec rm -rf {} +
+          rm -rf cts/tests cts/hostsidetests cts/apps
           df -h
 
       - name: Adapt Device Tree & Kernel Header Stub
