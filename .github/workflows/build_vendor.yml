@@ -15,15 +15,18 @@ jobs:
           sudo rm -rf /usr/local/lib/android
           sudo rm -rf /opt/ghc
           sudo rm -rf /opt/hostedtoolcache/*
+          sudo rm -rf /usr/local/share/boost
+          sudo rm -rf /usr/local/julia*
+          sudo rm -rf /usr/local/share/chromium
           sudo docker image prune --all --force
           sudo apt-get clean
           df -h
 
-      - name: 2. Pasang Swap 24GB (Mencegah OOM)
+      - name: 2. Pasang Swap 6GB + ZRAM (Hemat Disk & Cegah OOM)
         run: |
           sudo swapoff -a
           sudo rm -f /swapfile
-          sudo fallocate -l 24G /swapfile
+          sudo fallocate -l 6G /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
@@ -33,18 +36,24 @@ jobs:
       - name: 3. Install Dependensi Build & Repo Tool
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3 repo
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3 repo zram-config
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
 
       - name: 4. Repo Init & Sync CipherOS 14
         run: |
           mkdir -p ~/rom && cd ~/rom
           git config --global user.name "jee86-p"
-          git config --global user.email "jee86-p@https://github.com"
+          git config --global user.email "jee86-p@github.com"
 
           PROTO="https://"
           HOST="github.com"
-          repo init --depth=1 -u "${PROTO}${HOST}/CipherOS/android_manifest.git" -b fourteen
+          repo init --depth=1 -u "${PROTO}${HOST}/CipherOS/android_manifest.git" -b fourteen -g default,-darwin
           repo sync -c -j4 --force-sync --no-clone-bundle --no-tags
+
+          # Hapus folder .repo segera setelah sync selesai untuk menghemat ~40GB
+          rm -rf .repo
+          df -h
 
       - name: 5. Clone Device, Vendor, Oplus & Cek Dependencies
         run: |
@@ -62,11 +71,11 @@ jobs:
         run: |
           cd ~/rom
           export _JAVA_OPTIONS="-Xmx4g"
-          export USE_CCACHE=1
+          export WITH_DEXPREOPT=false
+          export WITHOUT_CHECK_API=true
           source build/envsetup.sh
 
           lunch cipher_RMX2185-userdebug || lunch cipher_RMX2185-ap2a-userdebug
-          rm -rf .repo
           df -h
 
           mka -j4 vendorimage
