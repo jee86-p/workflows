@@ -60,6 +60,9 @@ jobs:
           cat << 'EOF' > .repo/local_manifests/rmx2185.xml
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
+              <!-- Definisikan remote github secara eksplisit -->
+              <remote name="github" fetch="https://github.com/" />
+
               <!-- Hapus GMS agar hemat ~20GB ruang disk -->
               <remove-project name="CipherOS/vendor_partner-gms" />
 
@@ -73,7 +76,7 @@ jobs:
               <project path="hardware/mediatek" name="LineageOS/android_hardware_mediatek" remote="github" revision="lineage-21.0" />
           </manifest>
           EOF
-
+          
       - name: 6. Repo Sync & Bersihkan .repo
         working-directory: /mnt/rom
         run: |
