@@ -21,13 +21,13 @@ jobs:
           docker-images: true
           swap-storage: true
 
-      - name: Setup 8GB Swapfile
+      - name: Setup 16GB Swapfile
         run: |
-          sudo fallocate -l 8G /swapfile
+          sudo fallocate -l 16G /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
-          sudo sysctl vm.swappiness=10
+          sudo sysctl vm.swappiness=20
           free -h
           df -h
 
@@ -65,13 +65,10 @@ jobs:
               <!-- Hapus GMS agar hemat ~20GB ruang disk -->
               <remove-project name="CipherOS/vendor_partner-gms" />
 
-              <!-- 3 Repo Utama Pilihan Anda -->
+              <!-- 3 Repo Utama Pilihan Anda (Kernel dihapus karena memakai prebuilt) -->
               <project path="device/realme/RMX2185" name="realme-mediatek-dev/android_device_realme_RMX2185" remote="github" revision="android-14.0" />
               <project path="vendor/realme/RMX2185" name="jee86-p/proprietary_vendor_realme_RMX2185" remote="github" revision="android-14.0" />
               <project path="vendor/oplus" name="realme-mediatek-dev/android_vendor_oplus" remote="github" revision="android-13.0" />
-
-              <!-- Kernel Source MT6765 -->
-              <project path="kernel/realme/mt6765" name="realme-mediatek-dev/android_kernel_realme_mt6765" remote="github" revision="android-11.0" />
 
               <!-- Pendukung MediaTek dari mirror komunitas yang branch-nya aktif -->
               <project path="device/mediatek/sepolicy_vndr" name="nashc-dev/android_device_mediatek_sepolicy_vndr" remote="github" revision="lineage-19.1" />
@@ -108,18 +105,21 @@ jobs:
               recovery_available: true,
           }
           EOF
-          
+
       - name: Build Vendor Image
         working-directory: /mnt/rom
         run: |
           export USE_CCACHE=1
           export CCACHE_EXEC=/usr/bin/ccache
-          ccache -M 10G
+          export GOGC=50
+          export GOMEMLIMIT=10GiB
+          export _JAVA_OPTIONS="-Xmx4g"
+          ccache -M 8G
 
           source build/envsetup.sh
           lunch cipher_RMX2185-userdebug
 
-          # Batasi thread ke -j2 agar RAM 16GB + Swap 8GB tidak kehabisan memori saat linking
+          # Batasi thread ke -j2 agar RAM + Swap tidak kehabisan memori saat linking
           mka vendorimage -j2
 
       - name: Package & Upload Vendor Image
@@ -128,7 +128,5 @@ jobs:
           name: RMX2185-custom-vendor
           path: |
             /mnt/rom/out/target/product/RMX2185/vendor.img
-            /mnt/rom/out/target/product/RMX2185/boot.img
-            /mnt/rom/out/target/product/RMX2185/dtbo.img
           if-no-files-found: error
           retention-days: 7
