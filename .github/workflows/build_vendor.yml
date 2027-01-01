@@ -92,20 +92,23 @@ jobs:
       - name: Inspect Tree & Clean Conflicts
         working-directory: /mnt/rom
         run: |
-          # Hapus vendorsetup.sh agar tidak bentrok dengan lunch Android 14
+          # 1. Hapus vendorsetup.sh agar tidak bentrok dengan lunch Android 14
           rm -f device/realme/RMX2185/vendorsetup.sh
 
-          # Hapus PowerOffAlarm karena device memakai prebuilt kernel (tidak ada generated_kernel_headers)
+          # 2. Hapus aplikasi sistem yang tidak dibutuhkan untuk build vendor
           rm -rf hardware/mediatek/app/PowerOffAlarm
 
-          # Tampilkan konfigurasi kernel, dependensi & oplus di log untuk pengecekan cepat
-          echo "=== CEK CIPHER DEPENDENCIES ==="
-          cat device/realme/RMX2185/cipher.dependencies || true
-
-          echo "=== CEK KONFIGURASI KERNEL & OPLUS ==="
-          grep -E "TARGET_KERNEL|BOARD_PREBUILT|TARGET_FORCE_PREBUILT" device/realme/RMX2185/BoardConfig.mk || true
-          grep -rn "oplus" device/realme/RMX2185/ || true
-
+          # 3. Buat stub module "generated_kernel_headers" karena device memakai prebuilt kernel
+          mkdir -p device/realme/RMX2185/kernel-headers
+          cat << 'EOF' > device/realme/RMX2185/kernel-headers/Android.bp
+          cc_library_headers {
+              name: "generated_kernel_headers",
+              export_include_dirs: ["."],
+              vendor_available: true,
+              recovery_available: true,
+          }
+          EOF
+          
       - name: Build Vendor Image
         working-directory: /mnt/rom
         run: |
