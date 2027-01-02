@@ -105,11 +105,14 @@ jobs:
           # 4. Hapus flag khusus Android 14 jika memicu error di Soong Android 13
           sed -i '/RELEASE_/d' device/realme/RMX2185/*.mk || true
 
-          # 5. Stub modul CTS agar Soong tidak perlu memindai ribuan file test CTS (hemat RAM & waktu)
+          # 5. Stub modul CTS agar Soong tidak memindai ribuan file test CTS
           mkdir -p cts
           cat << 'EOF' > cts/Android.bp
           cc_defaults {
               name: "cts_defaults",
+          }
+          java_defaults {
+              name: "cts_error_prone_rules",
           }
           java_library_host {
               name: "cts-tradefed",
