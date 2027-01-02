@@ -91,10 +91,9 @@ jobs:
           # 2. Hapus suite tes, aplikasi sistem, Android Car, dan UI framework yang tidak dipakai vendorimage
           rm -rf cts platform_testing test/vts-testcase test/vts
           rm -rf packages/apps packages/inputmethods packages/providers packages/screensavers packages/wallpapers packages/modules packages/services/Car
-          rm -rf frameworks/base frameworks/opt frameworks/ex frameworks/wilhelm
+          rm -rf frameworks/base frameworks/opt frameworks/ex frameworks/wilhelm frameworks/av/apex
           rm -rf sdk developers docs pdk external/chromium-webview
           df -h
-
           
       - name: Patch Device Tree & Kernel Header Stub
         working-directory: /mnt/rom
