@@ -112,6 +112,10 @@ jobs:
           sed -i 's/BOARD_VNDK_VERSION := 34/BOARD_VNDK_VERSION := current/g' device/realme/RMX2185/*.mk || true
           sed -i 's/34//g' device/realme/RMX2185/BoardConfig.mk || true
 
+          # File profil kosong agar art/build/boot/Android.bp tidak error setelah frameworks/base dihapus
+          mkdir -p frameworks/base/boot frameworks/base/config
+          touch frameworks/base/boot/boot-image-profile.txt frameworks/base/config/boot-image-profile.txt
+
           mkdir -p hardware/mediatek/kernel-headers
           cat << 'EOF' > hardware/mediatek/kernel-headers/Android.bp
           cc_library_headers {
