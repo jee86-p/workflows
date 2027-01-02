@@ -1,7 +1,21 @@
-name: Build LineageOS 20 Vendor (RMX2185)
+name: Build & Release LineageOS 20 Vendor (RMX2185)
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag rilis (contoh: v1.0-los20)'
+        required: false
+        default: 'auto'
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - '.github/workflows/build-vendor-los20.yml'
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -72,7 +86,7 @@ jobs:
               <project path="hardware/mediatek" name="nashc-dev/android_hardware_mediatek" remote="github" revision="lineage-20" />
           </manifest>
           EOF
-          
+
       - name: Repo Sync & Clean Unused Prebuilts
         working-directory: /mnt/rom
         run: |
@@ -85,7 +99,7 @@ jobs:
           rm -rf external/chromium-webview cts platform_testing
           df -h
 
-      - name: Adapt Device Tree & Kernel Header Stub
+      - name: Patch Device Tree & Soong Stubs
         working-directory: /mnt/rom
         run: |
           # 1. Hapus vendorsetup.sh agar tidak bentrok dengan lunch
@@ -105,7 +119,18 @@ jobs:
           # 4. Hapus flag khusus Android 14 jika memicu error di Soong Android 13
           sed -i '/RELEASE_/d' device/realme/RMX2185/*.mk || true
 
-          # 5. Stub modul CTS agar Soong tidak memindai ribuan file test CTS
+          # 5. Stub module generated_kernel_headers untuk prebuilt kernel
+          mkdir -p hardware/mediatek/kernel-headers
+          cat << 'EOF' > hardware/mediatek/kernel-headers/Android.bp
+          cc_library_headers {
+              name: "generated_kernel_headers",
+              export_include_dirs: ["."],
+              vendor_available: true,
+              recovery_available: true,
+          }
+          EOF
+
+          # 6. Stub modul CTS & Tradefed agar Soong tidak memindai ribuan file test CTS
           mkdir -p cts
           cat << 'EOF' > cts/Android.bp
           cc_defaults {
@@ -113,6 +138,12 @@ jobs:
           }
           java_defaults {
               name: "cts_error_prone_rules",
+          }
+          java_defaults {
+              name: "mts-target-sdk-version-current",
+          }
+          java_defaults {
+              name: "tradefed_defaults",
           }
           java_library_host {
               name: "cts-tradefed",
@@ -133,8 +164,36 @@ jobs:
           lunch lineage_RMX2185-userdebug
           mka vendorimage -j4
 
+      - name: Compress & Prepare Release File
+        working-directory: /mnt/rom/out/target/product/RMX2185
+        run: |
+          BUILD_DATE=$(date -u +%Y%m%d-%H%M)
+          TAG_INPUT="${{ github.event.inputs.release_tag }}"
+          if [ -z "$TAG_INPUT" ] || [ "$TAG_INPUT" = "auto" ]; then
+            echo "RELEASE_TAG=vendor-los20-${BUILD_DATE}" >> $GITHUB_ENV
+          else
+            echo "RELEASE_TAG=${TAG_INPUT}" >> $GITHUB_ENV
+          fi
+
+          ls -lh vendor.img
+          zip -9 "vendor-RMX2185-lineage20-${BUILD_DATE}.zip" vendor.img
+          sha256sum "vendor-RMX2185-lineage20-${BUILD_DATE}.zip" > "vendor-RMX2185-lineage20-${BUILD_DATE}.zip.sha256"
+
       - name: Upload vendor.img Artifact
         uses: actions/upload-artifact@v4
         with:
           name: vendor-RMX2185-los20
-          path: /mnt/rom/out/target/product/RMX2185/vendor.img
+          path: /mnt/rom/out/target/product/RMX2185/vendor-RMX2185-lineage20-*.zip*
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: "Custom Vendor LineageOS 20 - RMX2185 (${{ env.RELEASE_TAG }})"
+          body: |
+            Custom `vendor.img` berbasis **LineageOS 20 (Android 13)** untuk **Realme C12 (RMX2185 / MT6765)**.
+            - **Basis Source:** LineageOS 20.0 (`TQ3A.230901.001`)
+            - **Cara Pasang:** Ekstrak file `.zip` lalu flash `vendor.img` ke partisi **Vendor** melalui TWRP/OrangeFox atau `fastboot flash vendor vendor.img`.
+          files: |
+            /mnt/rom/out/target/product/RMX2185/vendor-RMX2185-lineage20-*.zip
+            /mnt/rom/out/target/product/RMX2185/vendor-RMX2185-lineage20-*.zip.sha256
