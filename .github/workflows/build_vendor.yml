@@ -93,6 +93,7 @@ jobs:
           rm -rf packages/apps packages/inputmethods packages/providers packages/screensavers packages/wallpapers packages/modules packages/services/Car
           rm -rf frameworks/base frameworks/opt frameworks/ex frameworks/wilhelm frameworks/av/apex
           rm -rf sdk developers docs pdk external/chromium-webview
+          rm -rf system/apex/apexd/apexd_testdata art/libartservice
           df -h
           
       - name: Patch Device Tree & Kernel Header Stub
