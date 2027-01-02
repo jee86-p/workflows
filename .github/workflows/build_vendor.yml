@@ -7,12 +7,6 @@ on:
         description: 'Tag rilis (contoh: v1.0-los20)'
         required: false
         default: 'auto'
-  push:
-    branches:
-      - main
-      - master
-    paths:
-      - '.github/workflows/build-vendor-los20.yml'
 
 permissions:
   contents: write
@@ -35,12 +29,13 @@ jobs:
           docker-images: true
           swap-storage: true
 
-      - name: Setup ZRAM (12GB Compressed RAM)
+      - name: Setup Swap (10GB)
         run: |
-          sudo modprobe zram
-          sudo zramctl --find --size 12G --algorithm lz4
-          sudo mkswap /dev/zram0
-          sudo swapon -p 100 /dev/zram0
+          sudo fallocate -l 10G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          sudo sysctl vm.swappiness=60
           free -h
           df -h
 
@@ -83,15 +78,17 @@ jobs:
           </manifest>
           EOF
 
-      - name: Repo Sync & Clean Unused Files
+      - name: Repo Sync & Trim Non-Vendor Trees
         working-directory: /mnt/rom
         run: |
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags -g default,-darwin
 
+          # Hapus .repo, prebuilts lintas-OS, suite tes, dan aplikasi sistem yang tidak dipakai vendorimage
           rm -rf .repo
           rm -rf prebuilts/clang/host/darwin-x86 prebuilts/gcc/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86
           rm -rf prebuilts/android-emulator prebuilts/qemu-kernel
           rm -rf external/chromium-webview cts platform_testing test/vts-testcase test/vts
+          rm -rf packages/apps packages/inputmethods packages/providers packages/screensavers packages/wallpapers
           rm -rf frameworks/base/services/tests frameworks/base/packages/SystemUI/tests frameworks/base/core/tests
           df -h
 
