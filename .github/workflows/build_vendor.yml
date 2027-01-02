@@ -137,6 +137,9 @@ jobs:
               name: "cts_defaults",
           }
           java_defaults {
+              name: "cts_support_defaults",
+          }
+          java_defaults {
               name: "cts_error_prone_rules",
           }
           java_defaults {
