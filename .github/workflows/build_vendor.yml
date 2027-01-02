@@ -122,9 +122,9 @@ jobs:
       - name: Build Vendor Image
         working-directory: /mnt/rom
         run: |
-          export GOGC=80
-          export GOMEMLIMIT=12GiB
-          export _JAVA_OPTIONS="-Xmx3g"
+          export GOGC=50
+          export GOMEMLIMIT=10GiB
+          export _JAVA_OPTIONS="-Xmx2g"
 
           source build/envsetup.sh
           lunch lineage_RMX2185-userdebug
