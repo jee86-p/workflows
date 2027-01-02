@@ -35,13 +35,12 @@ jobs:
           docker-images: true
           swap-storage: true
 
-      - name: Setup Swap (8GB)
+      - name: Setup ZRAM (12GB Compressed RAM)
         run: |
-          sudo fallocate -l 8G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
-          sudo sysctl vm.swappiness=20
+          sudo modprobe zram
+          sudo zramctl --find --size 12G --algorithm lz4
+          sudo mkswap /dev/zram0
+          sudo swapon -p 100 /dev/zram0
           free -h
           df -h
 
@@ -76,39 +75,32 @@ jobs:
           cat << 'EOF' > .repo/local_manifests/rmx2185.xml
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-              <!-- Device & Vendor Tree (Branch android-14.0) + Oplus (android-13.0) -->
               <project path="device/realme/RMX2185" name="realme-mediatek-dev/android_device_realme_RMX2185" remote="github" revision="android-14.0" />
               <project path="vendor/realme/RMX2185" name="jee86-p/proprietary_vendor_realme_RMX2185" remote="github" revision="android-14.0" />
               <project path="vendor/oplus" name="realme-mediatek-dev/android_vendor_oplus" remote="github" revision="android-13.0" />
-
-              <!-- MediaTek HAL & Sepolicy -->
               <project path="device/mediatek/sepolicy_vndr" name="nashc-dev/android_device_mediatek_sepolicy_vndr" remote="github" revision="lineage-19.1" />
               <project path="hardware/mediatek" name="nashc-dev/android_hardware_mediatek" remote="github" revision="lineage-20" />
           </manifest>
           EOF
 
-      - name: Repo Sync & Clean Unused Prebuilts
+      - name: Repo Sync & Clean Unused Files
         working-directory: /mnt/rom
         run: |
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags -g default,-darwin
 
-          # Hapus .repo dan folder tes besar untuk menghemat disk & RAM
           rm -rf .repo
           rm -rf prebuilts/clang/host/darwin-x86 prebuilts/gcc/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86
           rm -rf prebuilts/android-emulator prebuilts/qemu-kernel
           rm -rf external/chromium-webview cts platform_testing test/vts-testcase test/vts
+          rm -rf frameworks/base/services/tests frameworks/base/packages/SystemUI/tests frameworks/base/core/tests
           df -h
 
-      - name: Patch Device Tree & Soong Stubs
+      - name: Patch Device Tree & Kernel Header Stub
         working-directory: /mnt/rom
         run: |
-          # 1. Hapus vendorsetup.sh agar tidak bentrok dengan lunch
           rm -f device/realme/RMX2185/vendorsetup.sh
-
-          # 2. Hapus app sistem MediaTek yang tidak dibutuhkan untuk vendorimage
           rm -rf hardware/mediatek/app/PowerOffAlarm
 
-          # 3. Konversi cipher_RMX2185.mk menjadi lineage_RMX2185.mk
           if [ -f device/realme/RMX2185/cipher_RMX2185.mk ]; then
             mv device/realme/RMX2185/cipher_RMX2185.mk device/realme/RMX2185/lineage_RMX2185.mk
           fi
@@ -116,12 +108,10 @@ jobs:
           sed -i 's/PRODUCT_NAME := cipher_RMX2185/PRODUCT_NAME := lineage_RMX2185/g' device/realme/RMX2185/lineage_RMX2185.mk
           sed -i 's/cipher_RMX2185/lineage_RMX2185/g' device/realme/RMX2185/AndroidProducts.mk
 
-          # 4. Bersihkan flag khusus Android 14 (RELEASE_*, VNDK 34) agar kompatibel dengan Android 13
           sed -i '/RELEASE_/d' device/realme/RMX2185/*.mk || true
           sed -i 's/BOARD_VNDK_VERSION := 34/BOARD_VNDK_VERSION := current/g' device/realme/RMX2185/*.mk || true
           sed -i 's/34//g' device/realme/RMX2185/BoardConfig.mk || true
 
-          # 5. Stub module generated_kernel_headers untuk prebuilt kernel
           mkdir -p hardware/mediatek/kernel-headers
           cat << 'EOF' > hardware/mediatek/kernel-headers/Android.bp
           cc_library_headers {
@@ -135,8 +125,8 @@ jobs:
       - name: Build Vendor Image
         working-directory: /mnt/rom
         run: |
-          export GOGC=50
-          export GOMEMLIMIT=10GiB
+          export GOGC=40
+          export GOMEMLIMIT=8GiB
           export _JAVA_OPTIONS="-Xmx2g"
           export ALLOW_MISSING_DEPENDENCIES=true
 
