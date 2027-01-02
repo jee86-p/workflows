@@ -92,7 +92,7 @@ jobs:
         run: |
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags -g default,-darwin
 
-          # Hapus .repo, prebuilt lintas-platform, chromium-webview, cts, platform_testing, dan vts
+          # Hapus .repo dan folder tes besar untuk menghemat disk & RAM
           rm -rf .repo
           rm -rf prebuilts/clang/host/darwin-x86 prebuilts/gcc/darwin-x86 prebuilts/go/darwin-x86 prebuilts/rust/darwin-x86
           rm -rf prebuilts/android-emulator prebuilts/qemu-kernel
@@ -116,10 +116,12 @@ jobs:
           sed -i 's/PRODUCT_NAME := cipher_RMX2185/PRODUCT_NAME := lineage_RMX2185/g' device/realme/RMX2185/lineage_RMX2185.mk
           sed -i 's/cipher_RMX2185/lineage_RMX2185/g' device/realme/RMX2185/AndroidProducts.mk
 
-          # 4. Hapus flag khusus Android 14 jika memicu error di Soong Android 13
+          # 4. Bersihkan flag khusus Android 14 (RELEASE_*, VNDK 34) agar kompatibel dengan Android 13
           sed -i '/RELEASE_/d' device/realme/RMX2185/*.mk || true
+          sed -i 's/BOARD_VNDK_VERSION := 34/BOARD_VNDK_VERSION := current/g' device/realme/RMX2185/*.mk || true
+          sed -i 's/34//g' device/realme/RMX2185/BoardConfig.mk || true
 
-          # 5. Stub module generated_kernel_headers untuk pruilt kernel
+          # 5. Stub module generated_kernel_headers untuk prebuilt kernel
           mkdir -p hardware/mediatek/kernel-headers
           cat << 'EOF' > hardware/mediatek/kernel-headers/Android.bp
           cc_library_headers {
@@ -130,44 +132,13 @@ jobs:
           }
           EOF
 
-          # 6. Stub modul CTS, VTS & Tradefed agar Soong tidak memindai ribuan file test
-          mkdir -p cts
-          cat << 'EOF' > cts/Android.bp
-          cc_defaults {
-              name: "cts_defaults",
-          }
-          java_defaults {
-              name: "cts_support_defaults",
-          }
-          java_defaults {
-              name: "cts_error_prone_rules",
-          }
-          java_defaults {
-              name: "mts-target-sdk-version-current",
-          }
-          java_defaults {
-              name: "tradefed_defaults",
-          }
-          java_library_host {
-              name: "cts-tradefed",
-          }
-          java_library_host {
-              name: "cts-host-utils",
-          }
-          java_library_host {
-              name: "cts-install-lib-host",
-          }
-          java_library_host {
-              name: "platform-test-annotations-host",
-          }
-          EOF
-
       - name: Build Vendor Image
         working-directory: /mnt/rom
         run: |
           export GOGC=50
           export GOMEMLIMIT=10GiB
           export _JAVA_OPTIONS="-Xmx2g"
+          export ALLOW_MISSING_DEPENDENCIES=true
 
           source build/envsetup.sh
           lunch lineage_RMX2185-userdebug
