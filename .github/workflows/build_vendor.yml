@@ -132,7 +132,7 @@ jobs:
           }
           EOF
 
-          # 6. Stub modul CTS & Tradefed agar Soong tidak memindai ribuan file test CTS
+          # 6. Stub modul CTS, VTS & Tradefed agar Soong tidak memindai ribuan file test
           mkdir -p cts
           cat << 'EOF' > cts/Android.bp
           cc_defaults {
@@ -155,6 +155,12 @@ jobs:
           }
           java_library_host {
               name: "cts-host-utils",
+          }
+          java_library_host {
+              name: "cts-install-lib-host",
+          }
+          java_library_host {
+              name: "platform-test-annotations-host",
           }
           EOF
 
